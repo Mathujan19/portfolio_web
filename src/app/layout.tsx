@@ -2,23 +2,28 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Vimalarajah Mathujan | AI & ML Engineer",
+  title: "Vimalarajah Mathujan | Software, Data & AI Systems Engineer",
   description:
-    "AI & ML Engineer specializing in LLM fine-tuning, RAG pipelines, agentic systems, and full-stack development. Building intelligent systems that scale.",
+    "BSc (Hons) Computing & Information Systems undergraduate engineering connected systems across Software Engineering, Data Pipelines, Business Intelligence & Analytics, and Applied AI.",
   keywords: [
+    "Software Engineer",
+    "Data Engineer",
+    "Business Intelligence",
+    "Data Analyst",
     "AI Engineer",
     "ML Engineer",
-    "LLM",
+    "Power BI",
+    "LangGraph",
     "RAG",
-    "Fine-tuning",
     "Full-Stack Developer",
+    "Vimalarajah Mathujan",
     "Portfolio",
   ],
   authors: [{ name: "Vimalarajah Mathujan" }],
   openGraph: {
-    title: "Vimalarajah Mathujan | AI & ML Engineer",
+    title: "Vimalarajah Mathujan | Software, Data & AI Systems Engineer",
     description:
-      "Building intelligent systems — AI/ML, agentic systems, and full-stack engineering.",
+      "Full-lifecycle engineering from data ingestion and analytics to predictive ML and scalable software platforms.",
     type: "website",
   },
 };

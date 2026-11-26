@@ -1,22 +1,206 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useSyncExternalStore } from 'react';
+import {
+  ACHIEVEMENTS,
+  PILLARS,
+  PROJECTS,
+  ROLE_PROFILES,
+  parseRoleFromParam,
+  type PillarId,
+  type ProjectCategory,
+  type RoleKey,
+} from './portfolioData';
+
+const subscribeNoop = () => () => {};
+
+function subscribeRoleUrl(callback: () => void) {
+  window.addEventListener('popstate', callback);
+  window.addEventListener('portfolio-role-change', callback);
+  return () => {
+    window.removeEventListener('popstate', callback);
+    window.removeEventListener('portfolio-role-change', callback);
+  };
+}
+
+function getClientRole(): RoleKey {
+  const params = new URLSearchParams(window.location.search);
+  const paramRole = params.get('role') ?? params.get('track') ?? params.get('focus');
+  return parseRoleFromParam(paramRole);
+}
+
+function getServerRole(): RoleKey {
+  return 'overview';
+}
+
+function PillarIllustration({ id }: { id: PillarId }) {
+  if (id === 'ai') {
+    return (
+      <svg viewBox="0 0 260 170" fill="none" style={{ width: '100%', height: '100%' }}>
+        <g className="anim-plane-bot">
+          <polygon
+            points="0,-25 90,15 0,55 -90,15"
+            fill="rgba(255,255,255,0.015)"
+            stroke="rgba(255,255,255,0.15)"
+            strokeWidth="1"
+          />
+          <line x1="-45" y1="-5" x2="45" y2="35" stroke="rgba(255,255,255,0.08)" strokeWidth="0.8" />
+          <line x1="-45" y1="35" x2="45" y2="-5" stroke="rgba(255,255,255,0.08)" strokeWidth="0.8" />
+        </g>
+
+        <g className="anim-plane-mid">
+          <polygon
+            points="0,-25 90,15 0,55 -90,15"
+            fill="rgba(0, 230, 118, 0.08)"
+            stroke="#00E676"
+            strokeWidth="1.6"
+          />
+          <polygon
+            points="0,-12 60,15 0,42 -60,15"
+            fill="#00E676"
+            fillOpacity="0.85"
+            stroke="#00E676"
+            strokeWidth="1.5"
+          />
+          <line x1="0" y1="-12" x2="0" y2="42" stroke="#060807" strokeWidth="1.5" opacity="0.4" />
+        </g>
+
+        <g className="anim-plane-top">
+          <polygon
+            points="0,-25 90,15 0,55 -90,15"
+            fill="none"
+            stroke="rgba(255,255,255,0.22)"
+            strokeWidth="1"
+          />
+          <line x1="-45" y1="-5" x2="45" y2="35" stroke="rgba(255,255,255,0.1)" strokeWidth="0.8" />
+          <line x1="-45" y1="35" x2="45" y2="-5" stroke="rgba(255,255,255,0.1)" strokeWidth="0.8" />
+        </g>
+
+        <line x1="40" y1="65" x2="40" y2="135" stroke="rgba(0,230,118,0.25)" strokeDasharray="2 2" />
+        <line x1="220" y1="65" x2="220" y2="135" stroke="rgba(0,230,118,0.25)" strokeDasharray="2 2" />
+      </svg>
+    );
+  }
+
+  if (id === 'data') {
+    return (
+      <svg viewBox="0 0 260 170" fill="none" style={{ width: '100%', height: '100%' }}>
+        <g className="anim-surround-cube">
+          {[
+            { cx: 80, cy: 90 },
+            { cx: 180, cy: 90 },
+            { cx: 105, cy: 125 },
+            { cx: 155, cy: 125 },
+            { cx: 105, cy: 55 },
+            { cx: 155, cy: 55 },
+          ].map((pos, idx) => (
+            <g key={idx} transform={`translate(${pos.cx}, ${pos.cy})`}>
+              <polygon
+                points="0,-16 26,0 0,16 -26,0"
+                fill="rgba(255,255,255,0.015)"
+                stroke="rgba(255,255,255,0.18)"
+                strokeWidth="1"
+              />
+              <polygon
+                points="-26,0 0,16 0,42 -26,26"
+                fill="rgba(255,255,255,0.02)"
+                stroke="rgba(255,255,255,0.18)"
+                strokeWidth="1"
+              />
+              <polygon
+                points="26,0 0,16 0,42 26,26"
+                fill="rgba(255,255,255,0.01)"
+                stroke="rgba(255,255,255,0.18)"
+                strokeWidth="1"
+              />
+            </g>
+          ))}
+        </g>
+
+        <g className="anim-core-cube">
+          <polygon points="0,-18 30,0 0,18 -30,0" fill="#00E676" stroke="#00E676" strokeWidth="1.5" />
+          <polygon points="-30,0 0,18 0,46 -30,28" fill="#00A854" stroke="#00E676" strokeWidth="1.5" />
+          <polygon points="30,0 0,18 0,46 30,28" fill="#007E3F" stroke="#00E676" strokeWidth="1.5" />
+        </g>
+      </svg>
+    );
+  }
+
+  return (
+    <svg viewBox="0 0 260 170" fill="none" style={{ width: '100%', height: '100%' }}>
+      <g className="anim-step-l" transform="translate(130, 40)">
+        <polygon points="0,-14 22,0 0,14 -22,0" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
+        <polygon points="-22,0 0,14 0,34 -22,20" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
+        <polygon points="22,0 0,14 0,34 22,20" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
+      </g>
+      <g className="anim-step-r" transform="translate(95, 68)">
+        <polygon points="0,-14 22,0 0,14 -22,0" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+        <polygon points="-22,0 0,14 0,34 -22,20" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+        <polygon points="22,0 0,14 0,34 22,20" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+      </g>
+      <g className="anim-step-l" transform="translate(165, 68)">
+        <polygon points="0,-14 22,0 0,14 -22,0" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+        <polygon points="-22,0 0,14 0,34 -22,20" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+        <polygon points="22,0 0,14 0,34 22,20" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+      </g>
+      <g className="anim-step-r" transform="translate(60, 96)">
+        <polygon points="0,-14 22,0 0,14 -22,0" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+        <polygon points="-22,0 0,14 0,34 -22,20" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+        <polygon points="22,0 0,14 0,34 22,20" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+      </g>
+      <g className="anim-step-l" transform="translate(200, 96)">
+        <polygon points="0,-14 22,0 0,14 -22,0" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+        <polygon points="-22,0 0,14 0,34 -22,20" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+        <polygon points="22,0 0,14 0,34 22,20" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+      </g>
+
+      <g className="anim-pyramid-center">
+        <polygon points="0,-18 30,0 0,18 -30,0" fill="#00E676" stroke="#00E676" strokeWidth="1.6" />
+        <polygon points="-30,0 0,18 0,44 -30,26" fill="#00A854" stroke="#00E676" strokeWidth="1.6" />
+        <polygon points="30,0 0,18 0,44 30,26" fill="#007E3F" stroke="#00E676" strokeWidth="1.6" />
+      </g>
+    </svg>
+  );
+}
 
 export default function Portfolio() {
+  const mounted = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false
+  );
+  const activeRole = useSyncExternalStore(subscribeRoleUrl, getClientRole, getServerRole);
+
   const [time, setTime] = useState<string>('22:00:56');
-  const [mounted, setMounted] = useState<boolean>(false);
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
   const [toastDismissed, setToastDismissed] = useState<boolean>(false);
-  const [activeProjectTab, setActiveProjectTab] = useState<'all' | 'ai' | 'agent' | 'fullstack'>('all');
+  const [activeProjectTab, setActiveProjectTab] = useState<'all' | ProjectCategory>('all');
+  const [activeAchievementTab, setActiveAchievementTab] = useState<'all' | 'certification' | 'competition'>('all');
   const [cursorPos, setCursorPos] = useState({ x: -100, y: -100 });
   const [cursorTrailing, setCursorTrailing] = useState({ x: -100, y: -100 });
   const [isHoveringInteractive, setIsHoveringInteractive] = useState<boolean>(false);
   const [etaCount, setEtaCount] = useState<number>(12);
 
+  // Sync document title when active role changes
+  useEffect(() => {
+    document.title = ROLE_PROFILES[activeRole].pageTitle;
+  }, [activeRole]);
+
+  const handleSelectRole = (role: RoleKey) => {
+    setActiveProjectTab('all');
+    const url = new URL(window.location.href);
+    if (role === 'overview') {
+      url.searchParams.delete('role');
+    } else {
+      url.searchParams.set('role', role);
+    }
+    window.history.replaceState({}, '', url.toString());
+    window.dispatchEvent(new Event('portfolio-role-change'));
+  };
+
   // Live Sri Lanka Clock (Colombo Timezone)
   useEffect(() => {
-    setMounted(true);
     const updateTime = () => {
       try {
         const now = new Date();
@@ -33,9 +217,12 @@ export default function Portfolio() {
         setTime(d.toTimeString().split(' ')[0]);
       }
     };
-    updateTime();
+    const initialTick = setTimeout(updateTime, 0);
     const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(initialTick);
+      clearInterval(interval);
+    };
   }, []);
 
   // ETA Countdown live simulation
@@ -74,6 +261,8 @@ export default function Portfolio() {
     setTimeout(() => setCopied(false), 2400);
   };
 
+  const profile = ROLE_PROFILES[activeRole];
+
   // Section links for the partial floating menu
   const menuSections = [
     { label: 'ABOUT', href: '#about', num: '01' },
@@ -83,107 +272,61 @@ export default function Portfolio() {
     { label: 'GET IN TOUCH', href: '#contact', num: '05' },
   ];
 
-  const projects = [
-    {
-      id: 'nexcareer',
-      category: 'agent',
-      tag: 'FLAGSHIP · SUPERVISED MULTI-AGENT',
-      title: 'NexCareer AI',
-      subtitle: 'AI-Powered Career Management & Workflow Platform',
-      status: 'IN PROGRESS',
-      date: '2026',
-      tech: ['LangGraph', 'Gemma AI', 'React', 'TypeScript', 'NestJS', 'PostgreSQL', 'Docker', 'AWS S3'],
-      summary:
-        'Designed a supervised multi-agent AI system using LangGraph and Gemma to orchestrate job searches, skill-gap analysis, evidence-based profile building, and ATS CV generation with human-in-the-loop validation.',
-      metrics: [
-        { label: 'AGENT ENGINE', val: 'LangGraph' },
-        { label: 'LLM CORE', val: 'Gemma AI' },
-        { label: 'BACKEND', val: 'NestJS' },
-      ],
-      github: 'https://github.com/Mathujan19/NexCareer_AI',
-      badge: 'MULTI-AGENT',
-    },
-    {
-      id: 'telcomfix',
-      category: 'ai',
-      tag: 'ENTERPRISE · NOC AUTOMATION & RAG',
-      title: 'TelcomFix',
-      subtitle: 'AI-Powered Telecom Network Operations & Field Service Platform',
-      status: 'COMPLETED',
-      date: '09/2026',
-      tech: ['Gemini AI', 'RAG Chatbot', 'Leaflet GIS', 'React.js', 'React Native (Expo)', 'Firebase'],
-      summary:
-        'Built full-stack NOC dashboards with live cellular tower mapping, real-time alarm monitoring, and dispatch management. Integrated Gemini AI with RAG for intelligent ticket resolution and automated troubleshooting.',
-      metrics: [
-        { label: 'MAPPING', val: 'Leaflet GIS' },
-        { label: 'AI RAG', val: 'Gemini API' },
-        { label: 'MOBILE', val: 'React Native' },
-      ],
-      github: 'https://github.com/Mathujan19/Telcom-Fix-',
-      badge: 'RAG SYSTEM',
-    },
-    {
-      id: 'ridesync',
-      category: 'fullstack',
-      tag: 'CAPSTONE · SMART MOBILITY',
-      title: 'RideSync',
-      subtitle: 'AI-Enhanced Urban Ride Coordination & Commute Portal',
-      status: 'CAPSTONE',
-      date: '08/2026',
-      tech: ['Gemini Assistant', 'Socket.io', 'Google Maps API', 'Next.js', 'Node.js', 'Express', 'Firestore'],
-      summary:
-        'Integrated Google Gemini API to build an automated conversational assistant for route query handling. Developed route-matching logic, cost-splitting, real-time group chat via Socket.io, and live map coordination.',
-      metrics: [
-        { label: 'COMMUNICATION', val: 'Socket.io' },
-        { label: 'ASSISTANT', val: 'Gemini AI' },
-        { label: 'PERSISTENCE', val: 'Firestore' },
-      ],
-      github: 'https://github.com/Rishikesan05/RideSync-App-Development',
-      badge: 'LIVE DEMO',
-    },
-    {
-      id: 'diasaver',
-      category: 'ai',
-      tag: 'HEALTHCARE · CLINICAL ML PIPELINE',
-      title: 'DiaSaver',
-      subtitle: 'AI-Powered Multi-Language Diabetes Risk Prediction Web App',
-      status: 'COMPLETED',
-      date: '04/2025',
-      tech: ['Scikit-Learn', 'joblib', 'Flask REST API', 'Python', 'Pandas', 'React', 'Trilingual (EN/SI/TA)'],
-      summary:
-        'Trained and serialized supervised clinical classification models using scikit-learn and joblib. Built a low-latency Flask REST API with a React UI featuring dynamic risk scoring and trilingual support (English, Sinhala, Tamil).',
-      metrics: [
-        { label: 'ALGORITHM', val: 'Scikit-Learn' },
-        { label: 'INFERENCE API', val: 'Flask REST' },
-        { label: 'LOCALIZATION', val: 'EN / SI / TA' },
-      ],
-      github: 'https://github.com/MayooriEkanthan/DiaSaver',
-      badge: 'CLINICAL ML',
-    },
-    {
-      id: 'zellynx',
-      category: 'fullstack',
-      tag: 'COMMERCE · P2P MARKETPLACE',
-      title: 'Zellynx',
-      subtitle: 'Community Social Commerce Platform & Real-Time Trade Engine',
-      status: 'AWARDED',
-      date: '12/2025',
-      tech: ['Real-Time DB', 'P2P Trading', 'React', 'Node.js', 'Firebase Auth', 'REST API'],
-      summary:
-        'Developed a peer-to-peer social commerce platform facilitating hyperlocal trade coordination and real-time listing updates. Selected as Finalist in the Lead Spring Undergraduate Entrepreneurship Pitching Competition.',
-      metrics: [
-        { label: 'ENGINE', val: 'Realtime DB' },
-        { label: 'AWARD', val: 'Finalist' },
-        { label: 'ARCHITECTURE', val: 'Full-Stack' },
-      ],
-      github: 'https://www.linkedin.com/posts/vimalaraja-mathujan-8a32b026a_leadspring-zellynx-finalists-activity-7407657987630141440--qbu?utm_source=share&utm_medium=member_desktop&rcm=ACoAAEHlN_sBjGZgcke_U1wwE_PRID5kjancpjo',
-      badge: 'AWARD WINNING',
-    },
-  ];
+  const orderedPillars = useMemo(
+    () => profile.pillarOrder.map((id) => PILLARS[id]),
+    [profile.pillarOrder]
+  );
 
-  const filteredProjects = activeProjectTab === 'all'
-    ? projects
-    : projects.filter((p) => p.category === activeProjectTab);
+  const orderedProjects = useMemo(() => {
+    const map = new Map(PROJECTS.map((p) => [p.id, p]));
+    return profile.projectOrder
+      .map((id) => map.get(id))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+  }, [profile.projectOrder]);
+
+  const filteredProjects = useMemo(
+    () =>
+      activeProjectTab === 'all'
+        ? orderedProjects
+        : orderedProjects.filter((p) => p.categories.includes(activeProjectTab)),
+    [activeProjectTab, orderedProjects]
+  );
+
+  const projectTabCounts = useMemo(
+    () => ({
+      all: PROJECTS.length,
+      ai: PROJECTS.filter((p) => p.categories.includes('ai')).length,
+      data: PROJECTS.filter((p) => p.categories.includes('data')).length,
+      software: PROJECTS.filter((p) => p.categories.includes('software')).length,
+    }),
+    []
+  );
+
+  const orderedAchievements = useMemo(() => {
+    const map = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));
+    return profile.achievementOrder
+      .map((id) => map.get(id))
+      .filter((a): a is NonNullable<typeof a> => Boolean(a));
+  }, [profile.achievementOrder]);
+
+  const filteredAchievements = useMemo(
+    () =>
+      activeAchievementTab === 'all'
+        ? orderedAchievements
+        : orderedAchievements.filter((a) => a.kind === activeAchievementTab),
+    [activeAchievementTab, orderedAchievements]
+  );
+
+  const achievementCounts = useMemo(
+    () => ({
+      all: ACHIEVEMENTS.length,
+      certification: ACHIEVEMENTS.filter((a) => a.kind === 'certification').length,
+      competition: ACHIEVEMENTS.filter((a) => a.kind === 'competition').length,
+    }),
+    []
+  );
+
+  const roleKeys: RoleKey[] = ['overview', 'ai', 'se', 'de', 'bi', 'da'];
 
   return (
     <div
@@ -367,7 +510,7 @@ export default function Portfolio() {
           box-shadow: 0 22px 50px -15px rgba(0, 230, 118, 0.18);
         }
 
-        /* Rich Hover Motion on Project Cards */
+        /* Rich Hover Motion on Project & Achievement Cards */
         .showcase-card {
           transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
         }
@@ -449,8 +592,8 @@ export default function Portfolio() {
           text-decoration: none;
           display: flex;
           align-items: center;
-          justifyContent: space-between;
-          padding: 13px 18px;
+          justify-content: space-between;
+          padding: 11px 16px;
           border-radius: 12px;
           background-color: #0A100D;
           border: 1px solid rgba(255, 255, 255, 0.06);
@@ -512,7 +655,7 @@ export default function Portfolio() {
             transform: translate(-50%, -50%) !important;
             z-index: 5000 !important;
             width: calc(100vw - 36px) !important;
-            max-width: 340px !important;
+            max-width: 360px !important;
             display: flex !important;
             justify-content: center !important;
             pointer-events: none !important;
@@ -526,7 +669,7 @@ export default function Portfolio() {
           }
           .partial-menu-drawer {
             width: 100% !important;
-            max-width: 340px !important;
+            max-width: 360px !important;
             height: auto !important;
             max-height: 88vh !important;
             overflow-y: auto !important;
@@ -637,7 +780,7 @@ export default function Portfolio() {
       )}
 
       {/* ─────────────────────────────────────────────────────────────
-          NAVBAR: EXACT FROM IMAGE 2
+          NAVBAR
       ────────────────────────────────────────────────────────────── */}
       <header
         className="header-nav"
@@ -686,7 +829,7 @@ export default function Portfolio() {
               Vimalarajah Mathujan
             </div>
             <div style={{ fontSize: '12px', color: '#8A9992', marginTop: '1px' }}>
-              AI & ML Engineer
+              {profile.navSubtitle}
             </div>
           </div>
         </a>
@@ -711,28 +854,8 @@ export default function Portfolio() {
           </span>
         </div>
 
-        {/* Right: Theme Toggle & Pill MENU Button */}
+        {/* Right: Pill MENU Button */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <button
-            onMouseEnter={() => setIsHoveringInteractive(true)}
-            onMouseLeave={() => setIsHoveringInteractive(false)}
-            aria-label="Theme indicator"
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#8A9992',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              padding: '6px',
-            }}
-          >
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-            </svg>
-          </button>
-
           <button
             onClick={() => setMenuOpen(!menuOpen)}
             onMouseEnter={() => setIsHoveringInteractive(true)}
@@ -783,7 +906,7 @@ export default function Portfolio() {
             alignItems: 'center',
           }}
         >
-          {/* Hero Left (60% width) */}
+          {/* Hero Left */}
           <div>
             {/* Top Monospace Tag with Green Dash */}
             <div
@@ -800,7 +923,7 @@ export default function Portfolio() {
               }}
             >
               <span style={{ color: '#00E676', fontWeight: 700, fontSize: '16px' }}>—</span>
-              <span>AI & ML SYSTEMS · FULL-STACK & AGENTIC · AVAILABLE FOR ROLES</span>
+              <span>{profile.heroEyebrow}</span>
             </div>
 
             {/* Massive 2-Line Geometric Title */}
@@ -836,7 +959,7 @@ export default function Portfolio() {
                 marginBottom: '14px',
               }}
             >
-              AI & ML Engineer · Sri Lanka
+              {profile.heroSubtitle}
             </p>
 
             {/* Monospace Availability Text */}
@@ -853,7 +976,7 @@ export default function Portfolio() {
               }}
             >
               <span style={{ color: '#00E676', fontSize: '11px' }}>●</span>
-              <span>Looking for Internship & Available for Full-Time AI/ML Roles.</span>
+              <span>{profile.availabilityText}</span>
             </div>
 
             {/* Highlighted Green Monospace Tagline */}
@@ -873,9 +996,9 @@ export default function Portfolio() {
                   maxWidth: '540px',
                 }}
               >
-                Connecting intelligent models and scalable systems,
+                {profile.heroQuoteLines[0]}
                 <br />
-                one architecture at a time.
+                {profile.heroQuoteLines[1]}
               </p>
             </div>
 
@@ -933,7 +1056,7 @@ export default function Portfolio() {
             </div>
           </div>
 
-          {/* Hero Right (40% width): Tilted Card with 3D Wireframe Torus & Hello Badge */}
+          {/* Hero Right: Tilted Card with 3D Wireframe Torus & Hello Badge */}
           <div className="hero-tilted-wrapper" style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
             {/* Tilted Emerald Badge Floating on Top-Left */}
             <div
@@ -998,7 +1121,7 @@ export default function Portfolio() {
                   zIndex: 2,
                 }}
               >
-                <span>NEURAL / STRUCTURE</span>
+                <span>{profile.torusTopLabel}</span>
                 <span style={{ color: '#00E676', display: 'flex', alignItems: 'center', gap: '5px' }}>
                   <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#00E676' }} />
                   LIVE
@@ -1089,10 +1212,10 @@ export default function Portfolio() {
                         marginBottom: '4px',
                       }}
                     >
-                      Intelligence, engineered.
+                      {profile.torusTitle}
                     </h4>
                     <div className="mono" style={{ fontSize: '11px', color: '#8A9992', letterSpacing: '0.12em' }}>
-                      FROM MODEL TO PRODUCTION
+                      {profile.torusSubtitle}
                     </div>
                   </div>
                   <div
@@ -1154,7 +1277,7 @@ export default function Portfolio() {
           }}
         >
           <span style={{ color: '#00E676', fontWeight: 700 }}>—</span>
-          <span>PROFILE & PHILOSOPHY · INVENTIVE ENGINEERING</span>
+          <span>{profile.aboutEyebrow}</span>
         </div>
 
         <h2
@@ -1184,7 +1307,7 @@ export default function Portfolio() {
         >
           <div>
             <div className="badge-pill" style={{ marginBottom: '18px' }}>
-              UNDERGRADUATE & AI INVENTOR
+              {profile.aboutBadge}
             </div>
             <p
               style={{
@@ -1194,9 +1317,9 @@ export default function Portfolio() {
                 marginBottom: '18px',
               }}
             >
-              Inventive and results-driven <strong style={{ color: '#FFFFFF' }}>BSc (Hons) Information Systems undergraduate</strong> at{' '}
-              <span style={{ color: '#00E676' }}>Sabaragamuwa University of Sri Lanka</span> with deep focus on{' '}
-              <strong style={{ color: '#FFFFFF' }}>Artificial Intelligence, Machine Learning, and Intelligent System Design</strong>.
+              Results-driven <strong style={{ color: '#FFFFFF' }}>BSc (Hons) Computing &amp; Information Systems undergraduate</strong> at{' '}
+              <span style={{ color: '#00E676' }}>Sabaragamuwa University of Sri Lanka</span> focusing on{' '}
+              <strong style={{ color: '#FFFFFF' }}>{profile.aboutLeadHighlight}</strong>.
             </p>
             <p
               className="mono"
@@ -1206,7 +1329,7 @@ export default function Portfolio() {
                 color: '#8A9992',
               }}
             >
-              Passionate about identifying real-world bottlenecks and engineering AI-powered solutions that create measurable impact. Experienced in building full-stack platforms with React, TypeScript, Python, NestJS, and Firebase, paired with advanced Retrieval-Augmented Generation (RAG) and LangGraph multi-agent orchestration.
+              {profile.aboutDetail}
             </p>
           </div>
 
@@ -1218,28 +1341,23 @@ export default function Portfolio() {
               padding: '26px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '16px',
+              gap: '15px',
             }}
           >
             <div className="mono" style={{ fontSize: '12px', color: '#00E676', letterSpacing: '0.1em' }}>
-              ENGINEERING PILLARS SUMMARY
+              {profile.stackTitle}
             </div>
-            <div style={{ fontSize: '14.5px', color: '#C2CCC6', lineHeight: 1.65 }}>
-              ● <strong style={{ color: '#FFFFFF' }}>AI & ML:</strong> Supervised classification, scikit-learn, joblib serialization, Gemini API & Gemma models.
-            </div>
-            <div style={{ fontSize: '14.5px', color: '#C2CCC6', lineHeight: 1.65 }}>
-              ● <strong style={{ color: '#FFFFFF' }}>Agentic & RAG:</strong> LangGraph multi-agent systems, human-in-the-loop validation, automated document workflows.
-            </div>
-            <div style={{ fontSize: '14.5px', color: '#C2CCC6', lineHeight: 1.65 }}>
-              ● <strong style={{ color: '#FFFFFF' }}>Full-Stack:</strong> React, Next.js, React Native (Expo), NestJS, Docker, PostgreSQL, Socket.io, Leaflet GIS.
-            </div>
+            {profile.stackItems.map((item, idx) => (
+              <div key={idx} style={{ fontSize: '14px', color: '#C2CCC6', lineHeight: 1.6 }}>
+                ● <strong style={{ color: '#FFFFFF' }}>{item.label}:</strong> {item.text}
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
       {/* ─────────────────────────────────────────────────────────────
           SECTION 2: 3-COLUMN CORE PILLARS WITH INTEGRATED SKILLS
-          (Animated building blocks, skills inside core sets)
       ────────────────────────────────────────────────────────────── */}
       <section
         id="pillars"
@@ -1269,14 +1387,14 @@ export default function Portfolio() {
             gap: '10px',
           }}
         >
-          <span>FOCUSED ON INTELLIGENCE. BUILT FOR SCALE.</span>
+          <span>{profile.pillarsEyebrow}</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#8A9992' }}>
             <span style={{ width: '6px', height: '6px', backgroundColor: '#00E676', display: 'inline-block' }} />
             PORTFOLIO / 2026
           </span>
         </div>
 
-        {/* Section Header (Matching Image 1) */}
+        {/* Section Header */}
         <div style={{ marginBottom: '46px' }}>
           <h2
             style={{
@@ -1298,7 +1416,7 @@ export default function Portfolio() {
               lineHeight: 1.65,
             }}
           >
-            Three interconnected disciplines powering predictive ML models, autonomous multi-agent pipelines, and cloud production platforms.
+            {profile.pillarsLead}
           </p>
         </div>
 
@@ -1310,443 +1428,134 @@ export default function Portfolio() {
             gap: '24px',
           }}
         >
-          {/* ── CARD 01: AI & ML Engineering ── */}
-          <div
-            className="pillar-card"
-            style={{
-              backgroundColor: '#090E0C',
-              border: '1px solid rgba(0, 230, 118, 0.16)',
-              borderRadius: '20px',
-              padding: '34px',
-              position: 'relative',
-              overflow: 'hidden',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-            }}
-          >
-            <span className="watermark-num">01</span>
-
-            <div style={{ position: 'relative', zIndex: 2 }}>
-              <div className="badge-pill" style={{ marginBottom: '22px' }}>
-                LLM · RAG · PREDICTIVE ML
-              </div>
-
-              <h3
-                style={{
-                  fontSize: '26px',
-                  fontWeight: 700,
-                  color: '#FFFFFF',
-                  letterSpacing: '-0.015em',
-                  marginBottom: '26px',
-                }}
-              >
-                AI & ML Engineering
-              </h3>
-
-              {/* Center Isometric 3D Visual: Animated Layered Neural Planes */}
+          {orderedPillars.map((pillar, idx) => {
+            const isPrimary = profile.primaryPillar === pillar.id;
+            const numLabel = `0${idx + 1}`;
+            return (
               <div
+                key={pillar.id}
+                className="pillar-card"
                 style={{
-                  height: '170px',
+                  backgroundColor: '#090E0C',
+                  border: isPrimary
+                    ? '1px solid rgba(0, 230, 118, 0.38)'
+                    : '1px solid rgba(0, 230, 118, 0.16)',
+                  borderRadius: '20px',
+                  padding: '34px',
+                  position: 'relative',
+                  overflow: 'hidden',
                   display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  margin: '15px 0 25px',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  boxShadow: isPrimary ? '0 14px 40px -18px rgba(0, 230, 118, 0.2)' : 'none',
                 }}
               >
-                <svg viewBox="0 0 260 170" fill="none" style={{ width: '100%', height: '100%' }}>
-                  <g className="anim-plane-bot">
-                    <polygon
-                      points="0,-25 90,15 0,55 -90,15"
-                      fill="rgba(255,255,255,0.015)"
-                      stroke="rgba(255,255,255,0.15)"
-                      strokeWidth="1"
-                    />
-                    <line x1="-45" y1="-5" x2="45" y2="35" stroke="rgba(255,255,255,0.08)" strokeWidth="0.8" />
-                    <line x1="-45" y1="35" x2="45" y2="-5" stroke="rgba(255,255,255,0.08)" strokeWidth="0.8" />
-                  </g>
+                <span className="watermark-num">{numLabel}</span>
 
-                  <g className="anim-plane-mid">
-                    <polygon
-                      points="0,-25 90,15 0,55 -90,15"
-                      fill="rgba(0, 230, 118, 0.08)"
-                      stroke="#00E676"
-                      strokeWidth="1.6"
-                    />
-                    <polygon
-                      points="0,-12 60,15 0,42 -60,15"
-                      fill="#00E676"
-                      fillOpacity="0.85"
-                      stroke="#00E676"
-                      strokeWidth="1.5"
-                    />
-                    <line x1="0" y1="-12" x2="0" y2="42" stroke="#060807" strokeWidth="1.5" opacity="0.4" />
-                  </g>
+                <div style={{ position: 'relative', zIndex: 2 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      flexWrap: 'wrap',
+                      marginBottom: '22px',
+                    }}
+                  >
+                    <div className="badge-pill">{pillar.badge}</div>
+                    {isPrimary && (
+                      <span
+                        className="mono"
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 800,
+                          color: '#060807',
+                          backgroundColor: '#00E676',
+                          padding: '4px 10px',
+                          borderRadius: '9999px',
+                          letterSpacing: '0.08em',
+                        }}
+                      >
+                        PRIMARY FOCUS
+                      </span>
+                    )}
+                  </div>
 
-                  <g className="anim-plane-top">
-                    <polygon
-                      points="0,-25 90,15 0,55 -90,15"
-                      fill="none"
-                      stroke="rgba(255,255,255,0.22)"
-                      strokeWidth="1"
-                    />
-                    <line x1="-45" y1="-5" x2="45" y2="35" stroke="rgba(255,255,255,0.1)" strokeWidth="0.8" />
-                    <line x1="-45" y1="35" x2="45" y2="-5" stroke="rgba(255,255,255,0.1)" strokeWidth="0.8" />
-                  </g>
+                  <h3
+                    style={{
+                      fontSize: '26px',
+                      fontWeight: 700,
+                      color: '#FFFFFF',
+                      letterSpacing: '-0.015em',
+                      marginBottom: '26px',
+                    }}
+                  >
+                    {pillar.title}
+                  </h3>
 
-                  <line x1="40" y1="65" x2="40" y2="135" stroke="rgba(0,230,118,0.25)" strokeDasharray="2 2" />
-                  <line x1="220" y1="65" x2="220" y2="135" stroke="rgba(0,230,118,0.25)" strokeDasharray="2 2" />
-                </svg>
-              </div>
+                  {/* Center Isometric 3D Visual */}
+                  <div
+                    style={{
+                      height: '170px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      margin: '15px 0 25px',
+                    }}
+                  >
+                    <PillarIllustration id={pillar.id} />
+                  </div>
 
-              <p
-                className="mono"
-                style={{
-                  fontSize: '13.5px',
-                  lineHeight: 1.7,
-                  color: '#95A49D',
-                  marginBottom: '20px',
-                }}
-              >
-                Specialized in supervised classification, low-latency serialization (joblib), and clinical predictive modeling.
-              </p>
-
-              <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '26px' }}>
-                {[
-                  'Scikit-Learn supervised models for diagnostic risk prediction and clinical feature engineering.',
-                  'Retrieval-Augmented Generation (RAG) pipelines integrating Google Gemini API and Gemma models.',
-                ].map((item, idx) => (
-                  <li
-                    key={idx}
+                  <p
                     className="mono"
                     style={{
                       fontSize: '13.5px',
-                      lineHeight: 1.6,
-                      color: '#C8D4CE',
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '10px',
+                      lineHeight: 1.7,
+                      color: '#95A49D',
+                      marginBottom: '20px',
                     }}
                   >
-                    <span style={{ color: '#00E676', fontSize: '10px', marginTop: '4px', flexShrink: 0 }}>●</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+                    {pillar.description}
+                  </p>
 
-            {/* INTEGRATED CORE SKILLS */}
-            <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '20px', position: 'relative', zIndex: 2 }}>
-              <div className="mono" style={{ fontSize: '11px', color: '#00E676', letterSpacing: '0.1em', marginBottom: '12px', fontWeight: 600 }}>
-                CORE SKILL SET
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                {[
-                  'Supervised Learning',
-                  'Scikit-Learn',
-                  'Predictive Modeling',
-                  'joblib Serialization',
-                  'Hugging Face',
-                  'Gemini API',
-                  'Gemma AI',
-                  'Model Tuning',
-                ].map((skill, sIdx) => (
-                  <span key={sIdx} className="core-skill-pill mono">
-                    {skill}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* ── CARD 02: Agentic & RAG Systems ── */}
-          <div
-            className="pillar-card"
-            style={{
-              backgroundColor: '#090E0C',
-              border: '1px solid rgba(0, 230, 118, 0.16)',
-              borderRadius: '20px',
-              padding: '34px',
-              position: 'relative',
-              overflow: 'hidden',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-            }}
-          >
-            <span className="watermark-num">02</span>
-
-            <div style={{ position: 'relative', zIndex: 2 }}>
-              <div className="badge-pill" style={{ marginBottom: '22px' }}>
-                LANGGRAPH · MULTI-AGENT
-              </div>
-
-              <h3
-                style={{
-                  fontSize: '26px',
-                  fontWeight: 700,
-                  color: '#FFFFFF',
-                  letterSpacing: '-0.015em',
-                  marginBottom: '26px',
-                }}
-              >
-                Agentic & RAG Systems
-              </h3>
-
-              {/* Center Isometric 3D Visual: Animated Cube Matrix */}
-              <div
-                style={{
-                  height: '170px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  margin: '15px 0 25px',
-                }}
-              >
-                <svg viewBox="0 0 260 170" fill="none" style={{ width: '100%', height: '100%' }}>
-                  <g className="anim-surround-cube">
-                    {[
-                      { cx: 80, cy: 90 },
-                      { cx: 180, cy: 90 },
-                      { cx: 105, cy: 125 },
-                      { cx: 155, cy: 125 },
-                      { cx: 105, cy: 55 },
-                      { cx: 155, cy: 55 },
-                    ].map((pos, idx) => (
-                      <g key={idx} transform={`translate(${pos.cx}, ${pos.cy})`}>
-                        <polygon
-                          points="0,-16 26,0 0,16 -26,0"
-                          fill="rgba(255,255,255,0.015)"
-                          stroke="rgba(255,255,255,0.18)"
-                          strokeWidth="1"
-                        />
-                        <polygon
-                          points="-26,0 0,16 0,42 -26,26"
-                          fill="rgba(255,255,255,0.02)"
-                          stroke="rgba(255,255,255,0.18)"
-                          strokeWidth="1"
-                        />
-                        <polygon
-                          points="26,0 0,16 0,42 26,26"
-                          fill="rgba(255,255,255,0.01)"
-                          stroke="rgba(255,255,255,0.18)"
-                          strokeWidth="1"
-                        />
-                      </g>
+                  <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '26px' }}>
+                    {pillar.bullets.map((item, bIdx) => (
+                      <li
+                        key={bIdx}
+                        className="mono"
+                        style={{
+                          fontSize: '13.5px',
+                          lineHeight: 1.6,
+                          color: '#C8D4CE',
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '10px',
+                        }}
+                      >
+                        <span style={{ color: '#00E676', fontSize: '10px', marginTop: '4px', flexShrink: 0 }}>●</span>
+                        <span>{item}</span>
+                      </li>
                     ))}
-                  </g>
+                  </ul>
+                </div>
 
-                  {/* Pulsing Animated Core Emerald Cube */}
-                  <g className="anim-core-cube">
-                    <polygon points="0,-18 30,0 0,18 -30,0" fill="#00E676" stroke="#00E676" strokeWidth="1.5" />
-                    <polygon points="-30,0 0,18 0,46 -30,28" fill="#00A854" stroke="#00E676" strokeWidth="1.5" />
-                    <polygon points="30,0 0,18 0,46 30,28" fill="#007E3F" stroke="#00E676" strokeWidth="1.5" />
-                  </g>
-                </svg>
+                {/* INTEGRATED CORE SKILLS */}
+                <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '20px', position: 'relative', zIndex: 2 }}>
+                  <div className="mono" style={{ fontSize: '11px', color: '#00E676', letterSpacing: '0.1em', marginBottom: '12px', fontWeight: 600 }}>
+                    CORE SKILL SET
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    {pillar.skills.map((skill, sIdx) => (
+                      <span key={sIdx} className="core-skill-pill mono">
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               </div>
-
-              <p
-                className="mono"
-                style={{
-                  fontSize: '13.5px',
-                  lineHeight: 1.7,
-                  color: '#95A49D',
-                  marginBottom: '20px',
-                }}
-              >
-                Orchestrating autonomous agents with state machines, document parsing, and human-in-the-loop validation.
-              </p>
-
-              <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '26px' }}>
-                {[
-                  'LangGraph multi-agent architecture for automated job searches, skill-gap analysis, and CV generation.',
-                  'Human-in-the-loop workflows ensuring critical agent decisions and drafts require verified user approvals.',
-                ].map((item, idx) => (
-                  <li
-                    key={idx}
-                    className="mono"
-                    style={{
-                      fontSize: '13.5px',
-                      lineHeight: 1.6,
-                      color: '#C8D4CE',
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '10px',
-                    }}
-                  >
-                    <span style={{ color: '#00E676', fontSize: '10px', marginTop: '4px', flexShrink: 0 }}>●</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* INTEGRATED CORE SKILLS */}
-            <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '20px', position: 'relative', zIndex: 2 }}>
-              <div className="mono" style={{ fontSize: '11px', color: '#00E676', letterSpacing: '0.1em', marginBottom: '12px', fontWeight: 600 }}>
-                CORE SKILL SET
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                {[
-                  'LangGraph Multi-Agent',
-                  'RAG Architectures',
-                  'State Machines',
-                  'Human-in-the-Loop',
-                  'Prompt Engineering',
-                  'Ticket Automation',
-                  'Workflow Orchestration',
-                ].map((skill, sIdx) => (
-                  <span key={sIdx} className="core-skill-pill mono">
-                    {skill}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* ── CARD 03: Full-Stack & Cloud Platforms ── */}
-          <div
-            className="pillar-card"
-            style={{
-              backgroundColor: '#090E0C',
-              border: '1px solid rgba(0, 230, 118, 0.16)',
-              borderRadius: '20px',
-              padding: '34px',
-              position: 'relative',
-              overflow: 'hidden',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-            }}
-          >
-            <span className="watermark-num">03</span>
-
-            <div style={{ position: 'relative', zIndex: 2 }}>
-              <div className="badge-pill" style={{ marginBottom: '22px' }}>
-                REACT · NESTJS · DOCKER
-              </div>
-
-              <h3
-                style={{
-                  fontSize: '26px',
-                  fontWeight: 700,
-                  color: '#FFFFFF',
-                  letterSpacing: '-0.015em',
-                  marginBottom: '26px',
-                }}
-              >
-                Full-Stack & Cloud Platforms
-              </h3>
-
-              {/* Center Isometric 3D Visual: Animated Stepped Blocks */}
-              <div
-                style={{
-                  height: '170px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  margin: '15px 0 25px',
-                }}
-              >
-                <svg viewBox="0 0 260 170" fill="none" style={{ width: '100%', height: '100%' }}>
-                  <g className="anim-step-l" transform="translate(130, 40)">
-                    <polygon points="0,-14 22,0 0,14 -22,0" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
-                    <polygon points="-22,0 0,14 0,34 -22,20" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
-                    <polygon points="22,0 0,14 0,34 22,20" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
-                  </g>
-                  <g className="anim-step-r" transform="translate(95, 68)">
-                    <polygon points="0,-14 22,0 0,14 -22,0" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
-                    <polygon points="-22,0 0,14 0,34 -22,20" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
-                    <polygon points="22,0 0,14 0,34 22,20" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
-                  </g>
-                  <g className="anim-step-l" transform="translate(165, 68)">
-                    <polygon points="0,-14 22,0 0,14 -22,0" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
-                    <polygon points="-22,0 0,14 0,34 -22,20" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
-                    <polygon points="22,0 0,14 0,34 22,20" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
-                  </g>
-                  <g className="anim-step-r" transform="translate(60, 96)">
-                    <polygon points="0,-14 22,0 0,14 -22,0" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
-                    <polygon points="-22,0 0,14 0,34 -22,20" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
-                    <polygon points="22,0 0,14 0,34 22,20" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
-                  </g>
-                  <g className="anim-step-l" transform="translate(200, 96)">
-                    <polygon points="0,-14 22,0 0,14 -22,0" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
-                    <polygon points="-22,0 0,14 0,34 -22,20" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
-                    <polygon points="22,0 0,14 0,34 22,20" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
-                  </g>
-
-                  {/* Highlighted Animated Emerald Block */}
-                  <g className="anim-pyramid-center">
-                    <polygon points="0,-18 30,0 0,18 -30,0" fill="#00E676" stroke="#00E676" strokeWidth="1.6" />
-                    <polygon points="-30,0 0,18 0,44 -30,26" fill="#00A854" stroke="#00E676" strokeWidth="1.6" />
-                    <polygon points="30,0 0,18 0,44 30,26" fill="#007E3F" stroke="#00E676" strokeWidth="1.6" />
-                  </g>
-                </svg>
-              </div>
-
-              <p
-                className="mono"
-                style={{
-                  fontSize: '13.5px',
-                  lineHeight: 1.7,
-                  color: '#95A49D',
-                  marginBottom: '20px',
-                }}
-              >
-                Production-ready web & mobile architectures with microservices, geospatial GIS mapping, and cloud deployment.
-              </p>
-
-              <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '26px' }}>
-                {[
-                  'Next.js, React, and React Native (Expo) for unified cross-platform user interfaces.',
-                  'NestJS, Node.js, and Flask backend APIs backed by PostgreSQL, Docker, and AWS S3 storage.',
-                ].map((item, idx) => (
-                  <li
-                    key={idx}
-                    className="mono"
-                    style={{
-                      fontSize: '13.5px',
-                      lineHeight: 1.6,
-                      color: '#C8D4CE',
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '10px',
-                    }}
-                  >
-                    <span style={{ color: '#00E676', fontSize: '10px', marginTop: '4px', flexShrink: 0 }}>●</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* INTEGRATED CORE SKILLS */}
-            <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '20px', position: 'relative', zIndex: 2 }}>
-              <div className="mono" style={{ fontSize: '11px', color: '#00E676', letterSpacing: '0.1em', marginBottom: '12px', fontWeight: 600 }}>
-                CORE SKILL SET
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                {[
-                  'React',
-                  'Next.js',
-                  'React Native (Expo)',
-                  'NestJS',
-                  'Docker',
-                  'PostgreSQL',
-                  'Firebase',
-                  'AWS S3',
-                  'Socket.io',
-                  'Leaflet GIS',
-                  'Python',
-                  'TypeScript',
-                ].map((skill, sIdx) => (
-                  <span key={sIdx} className="core-skill-pill mono">
-                    {skill}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
+            );
+          })}
         </div>
       </section>
 
@@ -1799,21 +1608,21 @@ export default function Portfolio() {
                   marginBottom: '10px',
                 }}
               >
-                Featured case studies & systems
+                Featured case studies &amp; systems
               </h2>
               <p className="mono" style={{ fontSize: '14.5px', color: '#8A9992', maxWidth: '680px' }}>
                 Engineered from problem discovery to code repository with real GitHub codebases and live prototypes.
               </p>
             </div>
 
-            {/* Category Filter Pills */}
+            {/* Domain Filter Pills */}
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               {(
                 [
-                  { id: 'all', label: 'ALL (5)' },
-                  { id: 'agent', label: 'AGENTIC AI' },
-                  { id: 'ai', label: 'PREDICTIVE ML' },
-                  { id: 'fullstack', label: 'FULL-STACK' },
+                  { id: 'all', label: `ALL (${projectTabCounts.all})` },
+                  { id: 'ai', label: `AI & ML (${projectTabCounts.ai})` },
+                  { id: 'data', label: `DATA & BI (${projectTabCounts.data})` },
+                  { id: 'software', label: `SOFTWARE (${projectTabCounts.software})` },
                 ] as const
               ).map((tab) => (
                 <button
@@ -1849,237 +1658,255 @@ export default function Portfolio() {
             gap: '28px',
           }}
         >
-          {filteredProjects.map((proj) => (
-            <div
-              key={proj.id}
-              className="showcase-card"
-              onMouseEnter={() => setIsHoveringInteractive(true)}
-              onMouseLeave={() => setIsHoveringInteractive(false)}
-              style={{
-                backgroundColor: '#090E0C',
-                border: '1px solid rgba(0, 230, 118, 0.18)',
-                borderRadius: '24px',
-                overflow: 'hidden',
-                display: 'flex',
-                flexDirection: 'column',
-              }}
-            >
-              {/* Top Half: Architecture & UI Mockup Container */}
+          {filteredProjects.map((proj) => {
+            const summaryText =
+              activeProjectTab === 'data' && activeRole === 'overview'
+                ? proj.roleSummaries?.de ?? proj.roleSummaries?.bi ?? proj.summary
+                : activeProjectTab === 'software' && activeRole === 'overview'
+                ? proj.roleSummaries?.se ?? proj.summary
+                : activeProjectTab === 'ai' && activeRole === 'overview'
+                ? proj.roleSummaries?.ai ?? proj.summary
+                : proj.roleSummaries?.[activeRole] ?? proj.summary;
+
+            const metricItems =
+              activeProjectTab === 'data' && activeRole === 'overview'
+                ? proj.roleMetrics?.bi ?? proj.roleMetrics?.de ?? proj.metrics
+                : activeProjectTab === 'software' && activeRole === 'overview'
+                ? proj.roleMetrics?.se ?? proj.metrics
+                : proj.roleMetrics?.[activeRole] ?? proj.metrics;
+
+            return (
               <div
+                key={proj.id}
+                className="showcase-card"
+                onMouseEnter={() => setIsHoveringInteractive(true)}
+                onMouseLeave={() => setIsHoveringInteractive(false)}
                 style={{
-                  backgroundColor: '#070C0A',
-                  padding: '28px',
-                  borderBottom: '1px solid rgba(0, 230, 118, 0.12)',
+                  backgroundColor: '#090E0C',
+                  border: '1px solid rgba(0, 230, 118, 0.18)',
+                  borderRadius: '24px',
+                  overflow: 'hidden',
+                  display: 'flex',
+                  flexDirection: 'column',
                 }}
               >
+                {/* Top Half: Architecture & UI Mockup Container */}
                 <div
-                  className="mono"
                   style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    fontSize: '11px',
-                    color: '#8A9992',
-                    letterSpacing: '0.12em',
-                    marginBottom: '18px',
-                    flexWrap: 'wrap',
-                    gap: '6px',
+                    backgroundColor: '#070C0A',
+                    padding: '28px',
+                    borderBottom: '1px solid rgba(0, 230, 118, 0.12)',
                   }}
                 >
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span className="pulsing-dot" />
-                    {proj.tag}
-                  </span>
-                  <span
+                  <div
+                    className="mono"
                     style={{
-                      backgroundColor: '#00E676',
-                      color: '#060807',
-                      fontWeight: 800,
-                      fontSize: '10px',
-                      padding: '4px 10px',
-                      borderRadius: '9999px',
-                      letterSpacing: '0.08em',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: '11px',
+                      color: '#8A9992',
+                      letterSpacing: '0.12em',
+                      marginBottom: '18px',
+                      flexWrap: 'wrap',
+                      gap: '6px',
                     }}
                   >
-                    {proj.badge}
-                  </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span className="pulsing-dot" />
+                      {proj.tag}
+                    </span>
+                    <span
+                      style={{
+                        backgroundColor: '#00E676',
+                        color: '#060807',
+                        fontWeight: 800,
+                        fontSize: '10px',
+                        padding: '4px 10px',
+                        borderRadius: '9999px',
+                        letterSpacing: '0.08em',
+                      }}
+                    >
+                      {proj.badge}
+                    </span>
+                  </div>
+
+                  {/* Simulated Architecture Metric Grid */}
+                  <div
+                    className="project-mockup-inner"
+                    style={{
+                      backgroundColor: '#0A120E',
+                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      borderRadius: '14px',
+                      padding: '18px',
+                      transition: 'all 0.3s ease',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: '14px',
+                      }}
+                    >
+                      <div style={{ fontSize: '15px', fontWeight: 700, color: '#FFFFFF' }}>{proj.title}</div>
+                      <span className="mono" style={{ fontSize: '11px', color: '#00E676' }}>
+                        {proj.date}
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+                      {metricItems.map((m, mIdx) => (
+                        <div
+                          key={mIdx}
+                          style={{
+                            backgroundColor: '#060B08',
+                            border: '1px solid rgba(0, 230, 118, 0.12)',
+                            borderRadius: '8px',
+                            padding: '12px',
+                            textAlign: 'center',
+                            transition: 'border-color 0.2s',
+                          }}
+                        >
+                          <div className="mono" style={{ fontSize: '9.5px', color: '#8A9992', letterSpacing: '0.08em' }}>
+                            {m.label}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: '13.5px',
+                              fontWeight: 700,
+                              color: '#FFFFFF',
+                              marginTop: '5px',
+                            }}
+                          >
+                            {m.val}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Live ETA tracker on RideSync */}
+                    {proj.id === 'ridesync' && (
+                      <div
+                        className="mono"
+                        style={{
+                          marginTop: '14px',
+                          padding: '10px 14px',
+                          backgroundColor: '#07100B',
+                          borderRadius: '8px',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          fontSize: '11px',
+                          border: '1px solid rgba(0, 230, 118, 0.15)',
+                          flexWrap: 'wrap',
+                          gap: '6px',
+                        }}
+                      >
+                        <span style={{ color: '#95A49D' }}>LIVE ETA SIMULATION: 04:12</span>
+                        <span style={{ color: '#00E676' }}>SYNC IN {etaCount}s</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                {/* Simulated Architecture Metric Grid */}
+                {/* Bottom Half: Narrative & Tech Badges */}
                 <div
-                  className="project-mockup-inner"
                   style={{
-                    backgroundColor: '#0A120E',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
-                    borderRadius: '14px',
-                    padding: '18px',
-                    transition: 'all 0.3s ease',
+                    padding: '32px',
+                    flex: 1,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
                   }}
                 >
+                  <div>
+                    <h3
+                      style={{
+                        fontSize: '24px',
+                        fontWeight: 700,
+                        color: '#FFFFFF',
+                        letterSpacing: '-0.015em',
+                        marginBottom: '6px',
+                      }}
+                    >
+                      {proj.title}
+                    </h3>
+                    <div className="mono" style={{ fontSize: '12.5px', color: '#00E676', marginBottom: '14px' }}>
+                      {proj.subtitle}
+                    </div>
+                    <p
+                      className="mono"
+                      style={{
+                        fontSize: '13.5px',
+                        lineHeight: 1.7,
+                        color: '#95A49D',
+                        marginBottom: '20px',
+                      }}
+                    >
+                      {summaryText}
+                    </p>
+
+                    {/* Tech Tokens */}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '24px' }}>
+                      {proj.tech.map((t, tIdx) => (
+                        <span
+                          key={tIdx}
+                          className="mono"
+                          style={{
+                            fontSize: '11.5px',
+                            padding: '5px 12px',
+                            borderRadius: '6px',
+                            backgroundColor: '#0D1612',
+                            border: '1px solid rgba(255, 255, 255, 0.08)',
+                            color: '#B8C6C0',
+                          }}
+                        >
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
                   <div
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      marginBottom: '14px',
+                      borderTop: '1px solid rgba(255, 255, 255, 0.07)',
+                      paddingTop: '18px',
+                      flexWrap: 'wrap',
+                      gap: '10px',
                     }}
                   >
-                    <div style={{ fontSize: '15px', fontWeight: 700, color: '#FFFFFF' }}>{proj.title}</div>
-                    <span className="mono" style={{ fontSize: '11px', color: '#00E676' }}>
-                      {proj.date}
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
-                    {proj.metrics.map((m, mIdx) => (
-                      <div
-                        key={mIdx}
-                        style={{
-                          backgroundColor: '#060B08',
-                          border: '1px solid rgba(0, 230, 118, 0.12)',
-                          borderRadius: '8px',
-                          padding: '12px',
-                          textAlign: 'center',
-                          transition: 'border-color 0.2s',
-                        }}
-                      >
-                        <div className="mono" style={{ fontSize: '9.5px', color: '#8A9992', letterSpacing: '0.08em' }}>
-                          {m.label}
-                        </div>
-                        <div
-                          style={{
-                            fontSize: '13.5px',
-                            fontWeight: 700,
-                            color: '#FFFFFF',
-                            marginTop: '5px',
-                          }}
-                        >
-                          {m.val}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Live ETA tracker on RideSync */}
-                  {proj.id === 'ridesync' && (
-                    <div
+                    <a
+                      href={proj.github}
+                      target="_blank"
+                      rel="noreferrer"
                       className="mono"
                       style={{
-                        marginTop: '14px',
-                        padding: '10px 14px',
-                        backgroundColor: '#07100B',
-                        borderRadius: '8px',
+                        color: '#00E676',
+                        fontSize: '13px',
+                        fontWeight: 700,
+                        letterSpacing: '0.08em',
+                        textDecoration: 'none',
                         display: 'flex',
-                        justifyContent: 'space-between',
                         alignItems: 'center',
-                        fontSize: '11px',
-                        border: '1px solid rgba(0, 230, 118, 0.15)',
-                        flexWrap: 'wrap',
                         gap: '6px',
                       }}
                     >
-                      <span style={{ color: '#95A49D' }}>LIVE ETA SIMULATION: 04:12</span>
-                      <span style={{ color: '#00E676' }}>SYNC IN {etaCount}s</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Bottom Half: Narrative & Tech Badges */}
-              <div
-                style={{
-                  padding: '32px',
-                  flex: 1,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <div>
-                  <h3
-                    style={{
-                      fontSize: '24px',
-                      fontWeight: 700,
-                      color: '#FFFFFF',
-                      letterSpacing: '-0.015em',
-                      marginBottom: '6px',
-                    }}
-                  >
-                    {proj.title}
-                  </h3>
-                  <div className="mono" style={{ fontSize: '12.5px', color: '#00E676', marginBottom: '14px' }}>
-                    {proj.subtitle}
-                  </div>
-                  <p
-                    className="mono"
-                    style={{
-                      fontSize: '13.5px',
-                      lineHeight: 1.7,
-                      color: '#95A49D',
-                      marginBottom: '20px',
-                    }}
-                  >
-                    {proj.summary}
-                  </p>
-
-                  {/* Tech Tokens */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '24px' }}>
-                    {proj.tech.map((t, tIdx) => (
-                      <span
-                        key={tIdx}
-                        className="mono"
-                        style={{
-                          fontSize: '11.5px',
-                          padding: '5px 12px',
-                          borderRadius: '6px',
-                          backgroundColor: '#0D1612',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          color: '#B8C6C0',
-                        }}
-                      >
-                        {t}
-                      </span>
-                    ))}
+                      <span>{proj.id === 'zellynx' ? 'VIEW SHOWCASE' : 'VIEW ON GITHUB'}</span>
+                      <span className="project-arrow">→</span>
+                    </a>
+                    <span className="mono" style={{ fontSize: '11px', color: '#76857F', letterSpacing: '0.12em' }}>
+                      VERIFIED CODEBASE ↗
+                    </span>
                   </div>
                 </div>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    borderTop: '1px solid rgba(255, 255, 255, 0.07)',
-                    paddingTop: '18px',
-                    flexWrap: 'wrap',
-                    gap: '10px',
-                  }}
-                >
-                  <a
-                    href={proj.github}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mono"
-                    style={{
-                      color: '#00E676',
-                      fontSize: '13px',
-                      fontWeight: 700,
-                      letterSpacing: '0.08em',
-                      textDecoration: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <span>VIEW ON GITHUB</span>
-                    <span className="project-arrow">→</span>
-                  </a>
-                  <span className="mono" style={{ fontSize: '11px', color: '#76857F', letterSpacing: '0.12em' }}>
-                    VERIFIED CODEBASE ↗
-                  </span>
-                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -2097,32 +1924,73 @@ export default function Portfolio() {
           zIndex: 1,
         }}
       >
-        <div style={{ marginBottom: '46px' }}>
-          <div
-            className="mono"
-            style={{
-              fontSize: '12px',
-              letterSpacing: '0.14em',
-              color: '#8A9992',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              marginBottom: '14px',
-            }}
-          >
-            <span style={{ color: '#00E676', fontWeight: 700 }}>—</span>
-            <span>VERIFIED HONORS · COMPETITIONS & SIMULATIONS</span>
+        <div
+          style={{
+            marginBottom: '46px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-end',
+            flexWrap: 'wrap',
+            gap: '20px',
+          }}
+        >
+          <div>
+            <div
+              className="mono"
+              style={{
+                fontSize: '12px',
+                letterSpacing: '0.14em',
+                color: '#8A9992',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                marginBottom: '14px',
+              }}
+            >
+              <span style={{ color: '#00E676', fontWeight: 700 }}>—</span>
+              <span>VERIFIED HONORS · COMPETITIONS, CERTIFICATIONS &amp; SIMULATIONS</span>
+            </div>
+            <h2
+              style={{
+                fontSize: 'clamp(34px, 4.5vw, 56px)',
+                fontWeight: 800,
+                letterSpacing: '-0.025em',
+                color: '#FFFFFF',
+              }}
+            >
+              Honors &amp; verified credentials
+            </h2>
           </div>
-          <h2
-            style={{
-              fontSize: 'clamp(34px, 4.5vw, 56px)',
-              fontWeight: 800,
-              letterSpacing: '-0.025em',
-              color: '#FFFFFF',
-            }}
-          >
-            Honors & verified credentials
-          </h2>
+
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {(
+              [
+                { id: 'all', label: `ALL (${achievementCounts.all})` },
+                { id: 'certification', label: `CERTIFICATIONS (${achievementCounts.certification})` },
+                { id: 'competition', label: `COMPETITIONS (${achievementCounts.competition})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveAchievementTab(tab.id)}
+                className="mono"
+                style={{
+                  backgroundColor: activeAchievementTab === tab.id ? '#00E676' : '#0B120F',
+                  color: activeAchievementTab === tab.id ? '#060807' : '#95A49D',
+                  border: '1px solid ' + (activeAchievementTab === tab.id ? '#00E676' : 'rgba(255,255,255,0.1)'),
+                  padding: '9px 18px',
+                  borderRadius: '9999px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  letterSpacing: '0.06em',
+                  transition: 'all 0.2s',
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div
@@ -2132,50 +2000,10 @@ export default function Portfolio() {
             gap: '24px',
           }}
         >
-          {[
-            {
-              status: 'TOP 25 QUARTERFINALIST',
-              title: 'IEEE Innovation Nation Sri Lanka (INSL) 2026',
-              badge: 'IN PROGRESS',
-              sub: 'Selected among Top 25 teams across all 4 zones (Team CREONYX, Faculty of Computing, SUSL in collaboration with IEEE Student Branch) advancing from the National Idea Stage.',
-              link: 'https://www.linkedin.com/posts/renujaan_ieeeinnovationnation-ieeeyp-innovationnationsrilanka2026-activity-7495456986046705664-ZRkb?utm_source=share&utm_medium=member_desktop&rcm=ACoAAEHlN_sBjGZgcke_U1wwE_PRID5kjancpjo',
-              linkText: 'VERIFY ANNOUNCEMENT →',
-            },
-            {
-              status: 'FINALIST',
-              title: 'CodeArena26 Hackathon (IET On Campus KDU)',
-              badge: 'TOP 11 TEAMS',
-              sub: 'Selected among the top 11 teams to compete in an intensive 36-hour hackathon, designing, building, and pitching an innovative software prototype at Dialog Axiata PLC HQ.',
-              link: '#',
-              linkText: 'DIALOG AXIATA PLC HQ',
-            },
-            {
-              status: 'FINALIST',
-              title: 'Lead Spring Undergraduate Entrepreneurship Pitching',
-              badge: 'TOP FINALIST',
-              sub: 'Selected as a top undergraduate finalist pitching Zellynx community social commerce platform before an executive panel.',
-              link: 'https://www.linkedin.com/posts/vimalaraja-mathujan-8a32b026a_leadspring-zellynx-finalists-activity-7407657987630141440--qbu?utm_source=share&utm_medium=member_desktop&rcm=ACoAAEHlN_sBjGZgcke_U1wwE_PRID5kjancpjo',
-              linkText: 'VERIFY PITCH ON LINKEDIN →',
-            },
-            {
-              status: 'CERTIFIED CREDENTIAL',
-              title: 'BCG GenAI Job Simulation on Forage',
-              badge: 'FINANCIAL CHATBOT',
-              sub: 'Completed BCG GenAI Consulting simulation by developing an AI-powered financial chatbot using Python (pandas), interpreting 10-K/10-Q SEC filings with rule-based logic.',
-              link: 'https://www.theforage.com/completion-certificates/SKZxezskWgmFjRvj9/gabev3vXhuACr48eb_SKZxezskWgmFjRvj9_6a9f72441c45172ff2087c25_1789411428853_completion_certificate.pdf',
-              linkText: 'VIEW CERTIFICATE PDF ↗',
-            },
-            {
-              status: 'CERTIFIED CREDENTIAL',
-              title: 'Forage Academy - Data Labeling Job Simulation',
-              badge: 'DATA PRIVACY',
-              sub: 'Developed practical skills in data labeling, privacy protocols, rigorous documentation, and analytical thinking across production datasets.',
-              link: 'https://www.theforage.com/completion-certificates/HgpPSsyQpzob6HEh9/Fnbjyox4Y4SciuEGF_HgpPSsyQpzob6HEh9_6a9f72441c45172ff2087c25_1788853734218_completion_certificate.pdf',
-              linkText: 'VIEW CERTIFICATE PDF ↗',
-            },
-          ].map((item, idx) => (
+          {filteredAchievements.map((item) => (
             <div
-              key={idx}
+              key={item.id}
+              className="showcase-card"
               style={{
                 backgroundColor: '#090E0C',
                 border: '1px solid rgba(0, 230, 118, 0.18)',
@@ -2257,7 +2085,7 @@ export default function Portfolio() {
       </section>
 
       {/* ─────────────────────────────────────────────────────────────
-          SECTION 5: MARQUEE TICKER (CLEANED)
+          SECTION 5: MARQUEE TICKER
       ────────────────────────────────────────────────────────────── */}
       <div
         style={{
@@ -2286,14 +2114,12 @@ export default function Portfolio() {
                 userSelect: 'none',
               }}
             >
-              <span>BUILDING INTELLIGENT SYSTEMS</span>
-              <span style={{ color: '#00E676' }}>✦</span>
-              <span>MULTI-AGENT ARCHITECTURES</span>
-              <span style={{ color: '#00E676' }}>✦</span>
-              <span>RAG & PREDICTIVE HEALTHCARE</span>
-              <span style={{ color: '#00E676' }}>✦</span>
-              <span>FULL-STACK SCALABILITY</span>
-              <span style={{ color: '#00E676' }}>✦</span>
+              {profile.marqueeItems.map((text, mIdx) => (
+                <React.Fragment key={mIdx}>
+                  <span>{text}</span>
+                  <span style={{ color: '#00E676' }}>✦</span>
+                </React.Fragment>
+              ))}
             </div>
           ))}
         </div>
@@ -2335,7 +2161,7 @@ export default function Portfolio() {
               marginBottom: '36px',
             }}
           >
-            Let&apos;s build <span style={{ color: '#00E676', textShadow: '0 0 40px rgba(0,230,118,0.3)' }}>intelligent</span> systems.
+            Let&apos;s build <span style={{ color: '#00E676', textShadow: '0 0 40px rgba(0,230,118,0.3)' }}>{profile.ctaHighlight}</span> systems.
           </h2>
 
           <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
@@ -2386,7 +2212,7 @@ export default function Portfolio() {
             </a>
 
             <a
-              href="/Vimalarajah_Mathujan_CV.pdf"
+              href={profile.resumePath}
               target="_blank"
               rel="noopener noreferrer"
               onMouseEnter={() => setIsHoveringInteractive(true)}
@@ -2407,7 +2233,7 @@ export default function Portfolio() {
                 gap: '8px',
               }}
             >
-              <span>DOWNLOAD RESUME (PDF)</span>
+              <span>{profile.resumeButtonLabel}</span>
               <span>↓</span>
             </a>
           </div>
@@ -2458,8 +2284,7 @@ export default function Portfolio() {
       </footer>
 
       {/* ─────────────────────────────────────────────────────────────
-          PARTIAL FLOATING SIDE MENU (AS IN IMAGE 2)
-          (Desktop: 1/3-height rail; Mobile: modal card with touch backdrop)
+          PARTIAL FLOATING SIDE MENU
       ────────────────────────────────────────────────────────────── */}
       <div
         className={`partial-menu-drawer-wrapper ${menuOpen ? 'is-open' : ''}`}
@@ -2497,10 +2322,7 @@ export default function Portfolio() {
             transition: 'background-color 0.2s, border-color 0.2s',
           }}
         >
-          {/* Top Pulsing Dot */}
           <span className="pulsing-dot" />
-
-          {/* Centered Vertical Text MENU */}
           <span
             style={{
               writingMode: 'vertical-rl',
@@ -2513,18 +2335,17 @@ export default function Portfolio() {
           >
             MENU
           </span>
-
-          {/* Bottom subtle indicator line */}
           <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: 'rgba(0, 230, 118, 0.5)' }} />
         </button>
 
-        {/* Partial Floating Drawer Panel (Desktop: slides from right; Mobile: clean centered modal) */}
+        {/* Partial Floating Drawer Panel */}
         <div
           className={`partial-menu-drawer ${menuOpen ? 'is-open' : ''}`}
           style={{
-            width: menuOpen ? '290px' : '0px',
-            height: 'clamp(270px, 35vh, 350px)',
-            overflow: 'hidden',
+            width: menuOpen ? 'min(310px, calc(100vw - 44px))' : '0px',
+            maxHeight: '85vh',
+            overflowX: 'hidden',
+            overflowY: menuOpen ? 'auto' : 'hidden',
             backgroundColor: 'rgba(8, 13, 11, 0.97)',
             backdropFilter: 'blur(20px)',
             border: menuOpen ? '1px solid rgba(0, 230, 118, 0.35)' : 'none',
@@ -2537,12 +2358,11 @@ export default function Portfolio() {
         >
           <div
             style={{
-              padding: '22px 24px',
+              padding: '22px 22px',
               width: '100%',
-              height: '100%',
               display: 'flex',
               flexDirection: 'column',
-              justifyContent: 'space-between',
+              gap: '16px',
             }}
           >
             {/* Header */}
@@ -2581,7 +2401,7 @@ export default function Portfolio() {
               </button>
             </div>
 
-            {/* Navigation Sections Only (Clean & Minimal) */}
+            {/* Navigation Sections */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {menuSections.map((item, idx) => (
                 <a
@@ -2589,7 +2409,7 @@ export default function Portfolio() {
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
                   className="partial-menu-item mono"
-                  style={{ fontSize: '13px', letterSpacing: '0.08em' }}
+                  style={{ fontSize: '12.5px', letterSpacing: '0.08em' }}
                 >
                   <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <span style={{ color: '#00E676', fontSize: '11px', fontWeight: 700 }}>{item.num}</span>
@@ -2598,6 +2418,47 @@ export default function Portfolio() {
                   <span style={{ color: '#00E676', fontSize: '13px' }}>→</span>
                 </a>
               ))}
+            </div>
+
+            {/* Perspective Lens Switcher (Tailor Portfolio View / Shareable ?role= URL) */}
+            <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '12px' }}>
+              <div
+                className="mono"
+                style={{
+                  fontSize: '10px',
+                  color: '#8A9992',
+                  letterSpacing: '0.12em',
+                  marginBottom: '10px',
+                }}
+              >
+                DISCIPLINE LENS
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {roleKeys.map((rKey) => {
+                  const isActive = activeRole === rKey;
+                  return (
+                    <button
+                      key={rKey}
+                      onClick={() => handleSelectRole(rKey)}
+                      className="mono"
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '8px',
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        letterSpacing: '0.04em',
+                        backgroundColor: isActive ? '#00E676' : '#0A100D',
+                        color: isActive ? '#060807' : '#B2C0B8',
+                        border: '1px solid ' + (isActive ? '#00E676' : 'rgba(255,255,255,0.1)'),
+                        transition: 'all 0.2s',
+                      }}
+                    >
+                      {ROLE_PROFILES[rKey].label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Bottom Status Indicator */}
@@ -2620,7 +2481,6 @@ export default function Portfolio() {
 
       {/* ─────────────────────────────────────────────────────────────
           BOTTOM-RIGHT GLASS TOAST / FLOATING CONTACT
-          (With close button for mobile convenience)
       ────────────────────────────────────────────────────────────── */}
       {!toastDismissed && (
         <div
@@ -2645,7 +2505,7 @@ export default function Portfolio() {
             <div>
               <div style={{ fontSize: '13px', fontWeight: 700, color: '#FFFFFF' }}>Vimalarajah Mathujan</div>
               <div className="mono" style={{ fontSize: '11px', color: '#00E676', fontWeight: 600 }}>
-                Looking for Internship
+                {profile.toastStatus}
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -2710,7 +2570,30 @@ export default function Portfolio() {
                 transition: 'all 0.2s',
               }}
             >
-              GITHUB / CV
+              GITHUB
+            </a>
+
+            <a
+              href={profile.resumePath}
+              target="_blank"
+              rel="noopener noreferrer"
+              onMouseEnter={() => setIsHoveringInteractive(true)}
+              onMouseLeave={() => setIsHoveringInteractive(false)}
+              className="mono"
+              style={{
+                backgroundColor: 'transparent',
+                color: '#00E676',
+                border: '1px solid rgba(0, 230, 118, 0.3)',
+                padding: '8px 12px',
+                borderRadius: '9999px',
+                fontSize: '11px',
+                fontWeight: 700,
+                letterSpacing: '0.06em',
+                textDecoration: 'none',
+                transition: 'all 0.2s',
+              }}
+            >
+              CV PDF
             </a>
           </div>
         </div>
